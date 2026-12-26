@@ -52,6 +52,24 @@ details ul{margin:6px 0 0;padding-left:20px}
 label.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 pre{margin:0;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+.parts{display:flex;flex-direction:column;gap:8px}
+.part{background:transparent;border:1px solid var(--line);padding:13px 14px;text-align:left;font-weight:600}
+.part small{display:block;font-weight:400;color:var(--muted)}
+.part[aria-pressed="true"]{border-color:var(--brass);box-shadow:inset 4px 0 0 var(--brass)}
+.warn{color:var(--led);font-size:14px}
+.slotrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.slotrow label{flex:1 1 180px;font-size:14px}
+input[type=number]{font:inherit;color:inherit;width:96px;background:var(--bg);border:1px solid var(--line);padding:10px;border-radius:2px;font-family:var(--mono);font-size:18px}
+.plan{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.plan li{border-left:3px solid var(--line);padding-left:10px;overflow-wrap:anywhere}
+.plan li b{font-family:var(--mono)}
+.plan li small{display:block;color:var(--muted)}
+.plan li.ok{border-color:var(--ok)}
+.plan li.ok small{color:var(--ok)}
+.plan li.bad{border-color:var(--led)}
+.plan li.bad small{color:var(--led)}
+.go.sm{font-size:20px;padding:13px}
+button:disabled{opacity:.45;cursor:default}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -59,7 +77,7 @@ pre{margin:0;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-s
 <div class="wrap">
   <header>
     <h1>Invia al <span>Code 50</span></h1>
-    <p class="muted">Collega l'ampli e il tono parte da solo. Funziona con Chrome su Android o su PC. Versione 3.</p>
+    <p class="muted">Collega l'ampli e il tono parte da solo. Funziona con Chrome su Android o su PC. Versione 4.</p>
   </header>
 
   <section class="card tone">
@@ -69,6 +87,8 @@ pre{margin:0;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-s
       <div class="title" id="toneTitle" hidden></div>
       <p class="muted" id="toneInfo" hidden></p>
     </div>
+    <div class="parts" id="parts" role="group" aria-label="Parti del brano" hidden></div>
+    <p class="warn" id="toneMiss" hidden></p>
     <details id="pasteBox">
       <summary>Incolla un codice</summary>
       <textarea id="paste" aria-label="Codice del tono" placeholder="Incolla il codice o il link copiato da Ricetta del Tono"></textarea>
@@ -88,9 +108,24 @@ pre{margin:0;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-s
 
   <button class="go" id="send" type="button" disabled>Invia all'ampli</button>
   <div class="bar"><i id="bar"></i></div>
+  <p class="muted" id="log" role="status"></p>
+
+  <section class="card" id="storeCard">
+    <h2>Salva nei preset dell'ampli</h2>
+    <p class="muted" id="storeIntro">Scrive il tono in un preset dell'ampli, al posto di quello che c'è. Prima legge il preset e ne tiene una copia su questo dispositivo, così puoi rimetterlo com'era.</p>
+    <div class="slotrow">
+      <label for="slot0" id="slotLab">Preset da usare (da 0 a 99)</label>
+      <input type="number" id="slot0" min="0" max="99" step="1" inputmode="numeric">
+    </div>
+    <button class="btn" id="readSlots" type="button" disabled>Leggi che cosa c'è adesso<small>Non scrive nulla sull'ampli</small></button>
+    <ul class="plan" id="plan" hidden></ul>
+    <button class="go sm" id="doStore" type="button" hidden>Sostituisci</button>
+    <p class="muted" id="storeLog" role="status"></p>
+    <button class="link" id="restore" type="button" hidden></button>
+  </section>
 
   <section class="card">
-    <label class="chk"><input type="checkbox" id="alt"> <span>Usa la numerazione della tabella Marshall v2.1. Attivala solo se dopo l'invio il Pre FX o la cassa sul display non corrispondono alla ricetta.</span></label>
+    <label class="chk"><input type="checkbox" id="alt"> <span>Usa la numerazione della tabella Marshall v2.1. Attivala solo se dopo l'invio il Pre FX o la cassa sul display non corrispondono alla ricetta. Vale anche per i preset salvati.</span></label>
     <details>
       <summary>Comandi che verranno inviati</summary>
       <ol id="list"></ol>
@@ -100,53 +135,142 @@ pre{margin:0;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-s
       <ul>
         <li><b>USB:</b> serve un cavo dati (non di sola ricarica) e l'ampli acceso. Quando Chrome chiede il permesso per i dispositivi MIDI, accetta.</li>
         <li><b>Bluetooth, l'ampli non compare in elenco:</b> chiudi del tutto l'app Gateway. Se l'ampli risulta collegato al telefono per l'audio, scollegalo dalle impostazioni Bluetooth di Android (senza dimenticarlo) e riprova: mentre è impegnato può non farsi trovare. In ultima istanza usa "mostra tutti i dispositivi".</li>
-        <li><b>Bluetooth, compare ma non si collega:</b> associa l'ampli dalle impostazioni Bluetooth di Android (sull'ampli: REV e POWER insieme), poi riprova. Se continua a fallire apri "Diagnosi Bluetooth", copia il testo e mandalo a Claude.</li>
+        <li><b>Bluetooth, compare ma non si collega:</b> associa l'ampli dalle impostazioni Bluetooth di Android (sull'ampli: REV e POWER insieme), poi riprova. Se continua a fallire apri "Diagnosi", copia il testo e mandalo a Claude.</li>
         <li><b>Arrivano valori ma con effetto o cassa sbagliati:</b> attiva la casella qui sopra e invia di nuovo.</li>
-        <li><b>Il tono cambia ma non resta:</b> i comandi modificano il suono attuale. Per tenerlo, salvalo in un preset dall'ampli con EXIT/STORE.</li>
+        <li><b>Il tono cambia ma non resta:</b> «Invia all'ampli» modifica solo il suono in uso. Per tenerlo usa «Salva nei preset dell'ampli», oppure salvalo dall'ampli con EXIT/STORE.</li>
+        <li><b>Il salvataggio nei preset non parte:</b> la pagina scrive solo se prima riesce a leggere il preset. Con il cavo USB Chrome chiede un secondo permesso, più ampio, per i dispositivi MIDI: accettalo. In Bluetooth, se l'ampli non risponde alla lettura, usa il cavo USB. In ogni caso resta la strada a mano: invia il tono e premi EXIT/STORE sull'ampli.</li>
+        <li><b>Dopo il salvataggio il preset ha un altro numero sul display:</b> alcuni display contano da 1 invece che da 0. Fidati del nome letto dall'ampli prima di sostituire.</li>
       </ul>
     </details>
     <details id="diagBox">
-      <summary>Diagnosi Bluetooth</summary>
+      <summary>Diagnosi</summary>
       <pre id="diag">Nessun tentativo ancora.</pre>
       <button class="btn" id="copyDiag" type="button">Copia diagnosi</button>
     </details>
-    <p class="muted" id="log" role="status"></p>
   </section>
 </div>
 
 <script>
 /* ---- pure helpers (tested separately) ---- */
-function decodeTone(input){
-  let s = String(input || "").trim();
-  const i = s.lastIndexOf("t=");
-  if (i >= 0) s = s.slice(i + 2);
-  s = s.replace(/[^A-Za-z0-9_-]/g, "");
-  const code = s;
-  s = s.replace(/-/g, "+").replace(/_/g, "/");
+function fromB64(code){
+  let s = String(code || "").replace(/-/g, "+").replace(/_/g, "/");
   if (!s) return null;
   while (s.length % 4) s += "=";
-  let obj;
   try {
     const bin = atob(s), bytes = new Uint8Array(bin.length);
     for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
-    obj = JSON.parse(new TextDecoder().decode(bytes));
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch (e) { return null; }
-  if (!obj || !Array.isArray(obj.m) || !obj.m.length || obj.m.length > 80) return null;
-  const ok = n => Number.isInteger(n) && n >= 0 && n <= 127;
+}
+const okByte = n => Number.isInteger(n) && n >= 0 && n <= 127;
+function readCmds(list){
+  if (!Array.isArray(list) || !list.length || list.length > 80) return null;
   const m = [];
-  for (const x of obj.m) {
-    if (!Array.isArray(x) || !ok(x[0]) || !ok(x[1])) return null;
-    m.push({c: x[0], v: x[1], n: String(x[2] || "CC " + x[0]).slice(0, 60), a: ok(x[3]) ? x[3] : null});
+  for (const x of list) {
+    if (!Array.isArray(x) || !okByte(x[0]) || !okByte(x[1])) return null;
+    m.push({c: x[0], v: x[1], n: String(x[2] || "CC " + x[0]).slice(0, 60), a: okByte(x[3]) ? x[3] : null});
   }
-  return {t: String(obj.t || "Tono").slice(0, 80), m, code};
+  return m;
+}
+/* a preset name the amp can show: 18 plain characters at most */
+function plainName(s){
+  return String(s || "").normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/\s+/g, " ").trim().slice(0, 18).trim();
+}
+/* one tone ({t, m}) or several parts ({t, s, p:[{n, k, m, x}]}) become the same shape */
+function toPack(obj, code){
+  if (!obj || typeof obj !== "object") return null;
+  const t = String(obj.t || "Tono").slice(0, 80);
+  const parts = [];
+  if (Array.isArray(obj.p)) {
+    if (!obj.p.length || obj.p.length > 6) return null;
+    for (const x of obj.p) {
+      const m = x && readCmds(x.m);
+      if (!m) return null;
+      parts.push({n: String(x.n || "Parte " + (parts.length + 1)).slice(0, 40), k: plainName(x.k) || plainName(t) || "TONO", m,
+        x: Array.isArray(x.x) ? x.x.slice(0, 8).map(s => String(s).slice(0, 80)) : []});
+    }
+  } else {
+    const m = readCmds(obj.m);
+    if (!m) return null;
+    parts.push({n: "", k: plainName(t) || "TONO", m, x: []});
+  }
+  const s = Number.isInteger(obj.s) && obj.s >= 0 && obj.s < parts.length ? obj.s : 0;
+  return {t, s, parts, code, key: Array.isArray(obj.p) ? "p" : "t"};
+}
+/* reads a link (…#p=…&t=… or …#t=…), a query string or a bare code; the parts win over the single tone */
+function decodePack(input){
+  const raw = String(input || "").trim();
+  const grab = key => { const m = raw.match(new RegExp("(?:^|[#?&])" + key + "=([A-Za-z0-9_-]+)")); return m ? m[1] : ""; };
+  const tries = [grab("p"), grab("t")].filter(Boolean);
+  if (!tries.length) tries.push(raw.replace(/[^A-Za-z0-9_-]/g, ""));
+  for (const code of tries) { const pk = toPack(fromB64(code), code); if (pk) return pk; }
+  return null;
 }
 /* Android link that opens this same page in Google Chrome, whatever the default browser is.
    The tone travels in the query string because an intent link uses the fragment for itself. */
-function chromeIntent(host, path, code){
-  return "intent://" + host + path + (code ? "?t=" + code : "") + "#Intent;scheme=https;package=com.android.chrome;end";
+function chromeIntent(host, path, code, key){
+  return "intent://" + host + path + (code ? "?" + (key || "t") + "=" + code : "") + "#Intent;scheme=https;package=com.android.chrome;end";
 }
-function toBytes(tone, alt){
-  return tone.m.map(x => [0xB0, x.c, alt && x.a != null ? x.a : x.v]);
+function toBytes(part, alt){
+  return part.m.map(x => [0xB0, x.c, alt && x.a != null ? x.a : x.v]);
+}
+
+/* ---- presets: the amp's own preset block, as public CODE editors read and write it ----
+   Header F0 00 21 15 7F 7F 7F, then 72 = stored preset (73 = sound in use), 01 = read / 02 = write / 03 = reply,
+   the preset number, 64 data bytes and F7. A write is followed by a Program Change to the same preset.
+   Data: name in 0-17, then one byte per control at the positions below; the last six bytes are fixed. */
+const SX_HEAD = [0xF0, 0x00, 0x21, 0x15, 0x7F, 0x7F, 0x7F];
+const BLOCK = 64, SETTINGS = 58, TAIL = [0x0C, 0x0D, 0x1A, 0x1B, 0x1C, 0x1D];
+/* Control Change number -> position in the block */
+const OFF = {70:19, 71:20, 72:21, 73:22, 74:23, 75:24, 76:25, 77:26, 78:27, 79:28, 80:29, 81:30, 82:31, 83:32,
+  85:33, 86:34, 87:35, 89:36, 90:37, 102:38, 103:39, 104:40, 31:41, 63:42, 105:43, 106:44, 107:45,
+  108:46, 109:47, 110:48, 111:49, 112:50, 113:51, 114:52, 115:53, 116:54, 117:55, 119:56, 118:57};
+const FIELD = {19:"Gain", 20:"Bass", 21:"Middle", 22:"Treble", 23:"Volume", 24:"Pre FX acceso", 25:"Pre FX tipo", 26:"Pre FX 1", 27:"Pre FX 2", 28:"Pre FX 3", 29:"Pre FX 4",
+  30:"Amp acceso", 31:"Amp tipo", 32:"Gate", 33:"Mod acceso", 34:"Mod tipo", 35:"Mod 1", 36:"Mod 2", 37:"Mod 3", 38:"Mod 4",
+  39:"Delay acceso", 40:"Delay tipo", 41:"Delay tempo", 42:"Delay tempo", 43:"Delay 2", 44:"Delay 3", 45:"Delay 4",
+  46:"Reverb acceso", 47:"Reverb tipo", 48:"Reverb 1", 49:"Reverb 2", 50:"Reverb 3", 51:"Reverb 4",
+  52:"Power acceso", 53:"Power tipo", 54:"Cab acceso", 55:"Cab tipo", 56:"Resonance", 57:"Presence"};
+const recallMsg = slot => [...SX_HEAD, 0x72, 0x01, slot & 0x7F, 0xF7];
+const storeMsg = (slot, block) => [...SX_HEAD, 0x72, 0x02, slot & 0x7F, ...Array.from(block, b => b & 0x7F), 0xF7];
+/* the block for one part: what the recipe does not say stays as the preset had it */
+function presetBlock(part, alt, base){
+  const d = new Uint8Array(BLOCK);
+  if (base) for (let i = 0; i < SETTINGS && i < base.length; i++) d[i] = base[i] & 0x7F;
+  for (let i = 0; i < 18; i++) d[i] = i < part.k.length ? part.k.charCodeAt(i) & 0x7F : 0x20;
+  part.m.forEach(x => { const o = OFF[x.c]; if (o != null) d[o] = (alt && x.a != null ? x.a : x.v) & 0x7F; });
+  TAIL.forEach((b, i) => { d[SETTINGS + i] = b; });
+  return d;
+}
+function blockName(d){
+  let s = "";
+  for (let i = 0; i < 18 && i < d.length; i++) { if (!d[i]) break; s += d[i] >= 0x20 && d[i] < 0x7F ? String.fromCharCode(d[i]) : " "; }
+  return s.trim();
+}
+/* a complete F0..F7 message from the amp that carries a preset */
+function parseReply(msg){
+  if (!msg || msg.length < 10 + 62 || msg[0] !== 0xF0 || msg[1] !== 0x00 || msg[2] !== 0x21 || msg[3] !== 0x15) return null;
+  if (msg[8] !== 0x03 || (msg[7] !== 0x72 && msg[7] !== 0x73)) return null;
+  let end = msg.indexOf(0xF7, 10); if (end < 0) end = msg.length;
+  if (end - 10 < 62) return null;
+  const d = new Uint8Array(BLOCK); d.set(Array.from(msg.slice(10, Math.min(end, 10 + BLOCK))));
+  return {live: msg[7] === 0x73, slot: msg[9], data: d};
+}
+/* puts together a message that arrives in pieces; bytes outside a message are skipped */
+function makeAssembler(onMsg){
+  let buf = null;
+  return bytes => {
+    for (const b of bytes) {
+      if (b === 0xF0) buf = [b];
+      else if (!buf) continue;
+      else if (b === 0xF7) { buf.push(b); const m = buf; buf = null; onMsg(m); }
+      else if (b < 0x80) { buf.push(b); if (buf.length > 400) buf = null; }
+    }
+  };
+}
+function blockDiff(a, b){
+  const out = [];
+  for (let i = 0; i < SETTINGS; i++) if (a[i] !== b[i]) { const n = i < 18 ? "Nome" : FIELD[i] || "byte " + i; if (!out.includes(n)) out.push(n); }
+  return out;
 }
 /*--UI--*/
 const SVC = "14839ac4-7d7e-415c-9a42-167340cf2339";
@@ -154,48 +278,129 @@ const WR  = "ba04c4b2-892b-43be-b69c-5d13f2195392";   // write with response
 const WN  = "8b00ace7-eb0b-49b0-bbe9-9aee0a26e1a3";   // write without response
 const NT  = "0734594a-a8e7-4b1a-a6b1-cd5243059a57";   // notifications from the amp
 const HELLO = [0xF0, 0x00, 0x21, 0x15, 0x7F, 0x7F, 0x7F, 0x10, 0xF7];   // device info request, as the Gateway app sends on connect
-const VERSION = "3";
+const VERSION = "4";
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let tone = null, link = null, sending = false, sentFor = null, midiAccess = null;
+let pack = null, cur = 0, link = null, sending = false, working = false, sentFor = null, midiAccess = null;
+let plan = null;        // presets read from the amp for the tone on screen: {code, rows:[{slot, before, state, cls}]}
+let storedAt = null;    // where the parts on screen were stored and checked, until the page is reloaded
 
 function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
 function log(t){ $("log").textContent = t || ""; }
+function say(t){ $("storeLog").textContent = t || ""; }
 const diag = [];
-function d(t){ const n = new Date(); diag.push(String(n.getMinutes()).padStart(2,"0") + ":" + String(n.getSeconds()).padStart(2,"0") + "  " + t); $("diag").textContent = diag.join("\n"); }
+function d(t){ const n = new Date(); diag.push(String(n.getMinutes()).padStart(2,"0") + ":" + String(n.getSeconds()).padStart(2,"0") + "  " + t); if (diag.length > 80) diag.shift(); $("diag").textContent = diag.join("\n"); }
 const errText = e => (e && e.name ? e.name + ": " : "") + (e && e.message ? e.message : String(e));
 const hex = v => Array.from(new Uint8Array(v.buffer || v)).slice(0, 24).map(b => b.toString(16).padStart(2, "0")).join(" ");
 function setStatus(t, cls){ $("status").textContent = t; $("dot").className = "dot" + (cls ? " " + cls : ""); }
 const isAndroid = /Android/i.test(navigator.userAgent);
 const isBrave = !!(navigator.brave && typeof navigator.brave.isBrave === "function");
+const part = () => pack ? pack.parts[cur] : null;
+const many = () => !!pack && pack.parts.length > 1;
+const two = n => String(n).padStart(2, "0");
+const listSlots = a => a.length === 1 ? "il preset " + two(a[0]) : "i preset " + a.slice(0, -1).map(two).join(", ") + " e " + two(a[a.length - 1]);
 function offerChrome(show){
   const a = $("toChrome");
-  a.href = chromeIntent(location.host, location.pathname, tone ? tone.code : "");
+  a.href = chromeIntent(location.host, location.pathname, pack ? pack.code : "", pack ? pack.key : "t");
   if (show && isAndroid) a.hidden = false;
 }
-function refresh(){ offerChrome(false); $("send").disabled = !(tone && link) || sending; $("usb").classList.toggle("on", !!link && link.kind === "usb"); $("ble").classList.toggle("on", !!link && link.kind === "ble"); }
+function backups(){ try { const o = JSON.parse(lsGet("code50.backup") || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+function refresh(){
+  offerChrome(false);
+  const idle = !sending && !working;
+  $("send").disabled = !(pack && link) || !idle;
+  $("readSlots").disabled = !(pack && link) || !idle;
+  $("doStore").disabled = !(pack && link && plan) || !idle;
+  $("restore").disabled = !link || !idle;
+  $("usb").classList.toggle("on", !!link && link.kind === "usb"); $("ble").classList.toggle("on", !!link && link.kind === "ble");
+  const b = Object.keys(backups()).map(Number).filter(okByte).sort((x, y) => x - y);
+  $("restore").hidden = !b.length;
+  if (b.length) $("restore").textContent = "Rimetti com'" + (b.length === 1 ? "era" : "erano") + " prima " + listSlots(b);
+}
 
+/* ---- the tone on screen ---- */
+function slot0(){
+  const n = pack ? pack.parts.length : 1, v = parseInt($("slot0").value, 10);
+  return Math.max(0, Math.min(100 - n, Number.isInteger(v) ? v : 100 - n));
+}
+function drawParts(){
+  const box = $("parts"); box.textContent = ""; box.hidden = !many();
+  if (!many()) return;
+  pack.parts.forEach((p, i) => {
+    const b = document.createElement("button"), s = document.createElement("small");
+    b.type = "button"; b.className = "part"; b.setAttribute("aria-pressed", i === cur ? "true" : "false");
+    b.append(p.n);
+    s.textContent = p.m.length + " comandi" + (storedAt ? " · salvata nel preset " + two(storedAt[i]) : "") + (i === cur ? " · scelta" : "");
+    b.append(s);
+    b.addEventListener("click", () => choose(i));
+    box.append(b);
+  });
+}
+function drawList(){
+  const ol = $("list"); ol.textContent = "";
+  if (!pack) return;
+  part().m.forEach(x => { const li = document.createElement("li"); li.textContent = x.n + "  [CC " + x.c + " = " + x.v + "]"; ol.append(li); });
+  $("bar").style.width = "0";
+  const miss = part().x;
+  $("toneMiss").hidden = !miss.length;
+  $("toneMiss").textContent = miss.length ? "Da impostare a mano, perché non si traduce in comandi: " + miss.join("; ") + "." : "";
+}
+function drawPlan(){
+  const ul = $("plan"); ul.textContent = "";
+  const ok = !!(plan && pack && plan.code === pack.code);
+  ul.hidden = !ok; $("doStore").hidden = !ok || !!plan.done;
+  if (!ok) { plan = null; return; }
+  plan.rows.forEach((r, i) => {
+    const li = document.createElement("li"), b = document.createElement("b"), s = document.createElement("small");
+    li.className = r.cls || "";
+    b.textContent = "Preset " + two(r.slot);
+    li.append(b, (r.cls === "ok" ? " · prima «" : " · adesso «") + (blockName(r.before) || "senza nome") + (r.cls === "ok" ? "» → ora «" : "» → diventa «") + pack.parts[i].k + "»" + (pack.parts[i].n ? " (" + pack.parts[i].n + ")" : ""));
+    s.textContent = r.state || ""; if (r.state) li.append(s);
+    ul.append(li);
+  });
+  $("doStore").textContent = "Sostituisci " + listSlots(plan.rows.map(r => r.slot));
+}
+function drawStore(){
+  const n = pack ? pack.parts.length : 1;
+  $("storeIntro").textContent = n > 1
+    ? "Scrive le " + n + " parti in " + n + " preset dell'ampli uno dopo l'altro, al posto di quelli che ci sono. Prima li legge e ne tiene una copia su questo dispositivo, così puoi rimetterli com'erano."
+    : "Scrive il tono in un preset dell'ampli, al posto di quello che c'è. Prima legge il preset e ne tiene una copia su questo dispositivo, così puoi rimetterlo com'era.";
+  $("slotLab").textContent = n > 1 ? "Primo dei " + n + " preset da usare (da 0 a " + (100 - n) + ")" : "Preset da usare (da 0 a 99)";
+  $("slot0").max = String(100 - n);
+  const saved = parseInt(lsGet("code50.slot0") || "", 10);
+  $("slot0").value = String(Math.max(0, Math.min(100 - n, Number.isInteger(saved) ? saved : 100 - n)));
+  drawPlan();
+}
 function showTone(raw, remember){
-  const t = decodeTone(raw);
+  const t = decodePack(raw);
   if (!t) { if (raw) log("Il codice non è valido o è incompleto: copialo di nuovo da Ricetta del Tono."); return false; }
-  tone = t; sentFor = null;
+  pack = t; cur = t.s; sentFor = null; plan = null; storedAt = null;
   $("noTone").hidden = true; $("toneTitle").hidden = false; $("toneInfo").hidden = false;
   $("toneTitle").textContent = t.t;
-  $("toneInfo").textContent = t.m.length + " comandi pronti.";
-  const ol = $("list"); ol.textContent = "";
-  t.m.forEach(x => { const li = document.createElement("li"); li.textContent = x.n + "  [CC " + x.c + " = " + x.v + "]"; ol.append(li); });
-  $("bar").style.width = "0";
+  $("toneInfo").textContent = many() ? t.parts.length + " parti: tocca quella che vuoi sentire." : t.parts[0].m.length + " comandi pronti.";
+  drawParts(); drawList(); drawStore(); say("");
   if (remember) lsSet("code50.tone", String(raw));
   log(""); refresh();
   if (link) send();
   return true;
 }
+/* a touch on a part makes the amp play it: by preset when the parts are stored, otherwise command by command */
+async function choose(i){
+  if (!pack || sending || working) return;
+  cur = i; sentFor = null; drawParts(); drawList();
+  if (!link) { log("Parte scelta: " + part().n + ". Collega l'ampli per sentirla."); return; }
+  if (storedAt) {
+    try { await link.send(new Uint8Array([0xC0, storedAt[i]])); sentFor = part(); log("Sull'ampli ora c'è il preset " + two(storedAt[i]) + ": " + part().n + "."); }
+    catch (e) { d("Cambio preset fallito: " + errText(e)); storedAt = null; drawParts(); send(); }
+  } else send();
+}
 
 async function send(){
-  if (!tone || !link || sending) return;
+  if (!pack || !link || sending || working) return;
   sending = true; refresh();
-  const msgs = toBytes(tone, $("alt").checked), items = $("list").children;
+  const p = part(), msgs = toBytes(p, $("alt").checked), items = $("list").children;
   for (const li of items) li.className = "";
   try {
     for (let i = 0; i < msgs.length; i++) {
@@ -204,8 +409,8 @@ async function send(){
       $("bar").style.width = Math.round((i + 1) / msgs.length * 100) + "%";
       await sleep(link.kind === "ble" ? 30 : 15);
     }
-    sentFor = tone;
-    log("Inviato: " + msgs.length + " comandi. Controlla sul display dell'ampli che modello e cassa siano quelli della ricetta. Per tenerlo, salvalo in un preset con EXIT/STORE.");
+    sentFor = p;
+    log("Inviato" + (p.n ? " " + p.n : "") + ": " + msgs.length + " comandi. Controlla sul display dell'ampli che modello e cassa siano quelli della ricetta. Per tenerlo usa «Salva nei preset dell'ampli» qui sotto, oppure EXIT/STORE sull'ampli.");
   } catch (e) {
     d("Invio fallito: " + errText(e));
     log("Invio interrotto: " + (e && e.message ? e.message : "collegamento perso") + ". Ricollega e riprova.");
@@ -213,8 +418,136 @@ async function send(){
   } finally { sending = false; refresh(); }
 }
 
+/* ---- reading and writing presets ---- */
+const waiters = [];
+const feed = makeAssembler(m => {
+  const r = parseReply(m);
+  if (!r) return;
+  const i = waiters.findIndex(w => w.test(r));
+  if (i >= 0) waiters.splice(i, 1)[0].done(r);
+});
+function waitReply(test, ms){
+  return new Promise(res => {
+    const w = {test, done: r => { clearTimeout(tm); res(r); }};
+    const tm = setTimeout(() => { const i = waiters.indexOf(w); if (i >= 0) waiters.splice(i, 1); res(null); }, ms);
+    waiters.push(w);
+  });
+}
+async function recall(slot){
+  for (const ms of [1500, 2500]) {
+    const wait = waitReply(r => !r.live && r.slot === slot, ms);
+    await link.sx.send(new Uint8Array(recallMsg(slot)));
+    const r = await wait;
+    if (r) { d("Preset " + two(slot) + " letto: «" + blockName(r.data) + "»"); return r.data; }
+    d("Preset " + two(slot) + ": nessuna risposta in " + ms + " ms");
+  }
+  return null;
+}
+async function store(slot, block, before){
+  await link.sx.send(new Uint8Array(storeMsg(slot, block)));
+  await sleep(150);
+  await link.send(new Uint8Array([0xC0, slot]));   // the amp keeps the write when it is asked to switch to that preset
+  await sleep(350);
+  const back = await recall(slot);
+  if (!back) return {ok: false, state: "Inviato, ma l'ampli non ha risposto alla rilettura: controlla il preset sul display."};
+  const diff = blockDiff(back, block);
+  d("Preset " + two(slot) + " scritto: " + (diff.length ? "diverso in " + diff.join(", ") : "uguale a quanto inviato"));
+  if (diff.length && before && !blockDiff(back, before).length) return {ok: false, state: "L'ampli non ha accettato la scrittura: il preset è rimasto com'era."};
+  return diff.length ? {ok: false, state: "L'ampli ha tenuto valori diversi da quelli inviati: " + diff.slice(0, 6).join(", ") + "."} : {ok: true, state: "Salvato e riletto: uguale a quanto inviato."};
+}
+/* over USB reading and writing presets needs a wider permission than plain commands: asked only here */
+async function ensureSx(){
+  if (!link) return false;
+  if (link.sx) return true;
+  if (link.kind !== "usb" || !navigator.requestMIDIAccess) return false;
+  try {
+    const acc = await navigator.requestMIDIAccess({sysex: true});
+    const outs = [...acc.outputs.values()], ins = [...acc.inputs.values()];
+    const o = outs.find(x => x.id === link.out.id) || outs.find(x => x.name === link.out.name);
+    const i = ins.find(x => x.name === link.out.name) || ins.find(x => /code|marshall/i.test(x.name || "")) || ins[0];
+    if (!o || !i) { d("Preset via USB: porta " + (!o ? "di uscita" : "di ingresso") + " non trovata"); return false; }
+    i.onmidimessage = ev => feed(ev.data);
+    link.sx = {send: async b => o.send(b), acc, inp: i};   // kept, so the browser does not close the ports
+    d("Preset via USB: uscita «" + (o.name || "?") + "», ingresso «" + (i.name || "?") + "»");
+    return true;
+  } catch (e) { d("Permesso per leggere e scrivere i preset negato · " + errText(e)); return false; }
+}
+const noSx = () => link && link.kind === "usb"
+  ? "Chrome non ha dato il permesso di leggere e scrivere i preset. Ricarica la pagina, ricollega e accetta la seconda richiesta; oppure invia il tono e salvalo dall'ampli con EXIT/STORE."
+  : "Con questo collegamento l'ampli non manda risposte, quindi non posso leggere i preset: usa il cavo USB, oppure invia il tono e salvalo dall'ampli con EXIT/STORE.";
+async function readSlots(){
+  if (!pack || !link || sending || working) return;
+  working = true; plan = null; drawPlan(); refresh();
+  try {
+    if (!(await ensureSx())) { say(noSx()); return; }
+    const first = slot0(), rows = [];
+    $("slot0").value = String(first); lsSet("code50.slot0", String(first));
+    for (let i = 0; i < pack.parts.length; i++) {
+      say("Leggo il preset " + two(first + i) + "…");
+      const before = await recall(first + i);
+      if (!before) { say("L'ampli non ha risposto alla lettura del preset " + two(first + i) + ": non scrivo nulla. Riprova, oppure invia il tono e salvalo dall'ampli con EXIT/STORE."); return; }
+      rows.push({slot: first + i, before, state: "", cls: ""});
+    }
+    plan = {code: pack.code, rows}; drawPlan();
+    say("Non ho scritto nulla. Controlla dai nomi che siano i preset che vuoi sostituire, poi premi il tasto qui sopra.");
+  } catch (e) { d("Lettura preset fallita: " + errText(e)); say("Lettura interrotta: " + (e && e.message ? e.message : "collegamento perso") + "."); }
+  finally { working = false; refresh(); }
+}
+async function doStore(){
+  if (!pack || !link || !plan || plan.code !== pack.code || sending || working) return;
+  working = true; refresh();
+  let good = 0;
+  try {
+    if (!(await ensureSx())) { say(noSx()); return; }
+    const alt = $("alt").checked, keep = backups();
+    plan.rows.forEach(r => { if (!keep[r.slot]) keep[r.slot] = {d: Array.from(r.before), n: blockName(r.before), ts: Date.now()}; });
+    lsSet("code50.backup", JSON.stringify(keep));
+    for (let i = 0; i < plan.rows.length; i++) {
+      const r = plan.rows[i];
+      say("Scrivo il preset " + two(r.slot) + "…");
+      const res = await store(r.slot, presetBlock(pack.parts[i], alt, r.before), r.before);
+      r.state = res.state; r.cls = res.ok ? "ok" : "bad"; if (res.ok) good++;
+      drawPlan();
+      await sleep(150);
+    }
+    const slots = plan.rows.map(r => r.slot);
+    if (good === slots.length) {
+      storedAt = slots; plan.done = true; drawPlan();
+      await link.send(new Uint8Array([0xC0, slots[cur]]));
+      sentFor = part(); drawParts();
+      say((slots.length === 1 ? "Fatto: il tono è nel preset " + two(slots[0]) : "Fatto: le parti sono nei preset " + slots.map(two).join(", ")) + ", riletti dall'ampli e uguali a quanto inviato. Sull'ampli ora c'è " + (part().n || "il tono") + "."
+        + (many() ? " Qui sopra passi da una parte all'altra con un tocco; sull'ampli con la manopola dei preset o il pedale." : ""));
+    } else say("Salvati e verificati " + good + " preset su " + slots.length + ": guarda le righe qui sopra. Le copie di prima restano su questo dispositivo." + (good ? "" : " Resta la strada a mano: invia il tono e salvalo dall'ampli con EXIT/STORE."));
+  } catch (e) { d("Scrittura preset fallita: " + errText(e)); say("Scrittura interrotta: " + (e && e.message ? e.message : "collegamento perso") + ". Rileggi i preset per vedere che cosa contengono."); plan = null; drawPlan(); }
+  finally { working = false; refresh(); }
+}
+async function restore(){
+  if (!link || sending || working) return;
+  const keep = backups(), slots = Object.keys(keep).map(Number).filter(okByte).sort((a, b) => a - b);
+  if (!slots.length) return;
+  working = true; refresh();
+  try {
+    if (!(await ensureSx())) { say(noSx()); return; }
+    let good = 0;
+    for (const s of slots) {
+      say("Rimetto il preset " + two(s) + "…");
+      const block = new Uint8Array(BLOCK); block.set((keep[s].d || []).slice(0, SETTINGS).map(b => b & 0x7F));
+      TAIL.forEach((b, i) => { block[SETTINGS + i] = b; });
+      const res = await store(s, block);
+      if (res.ok) { good++; delete keep[s]; lsSet("code50.backup", JSON.stringify(keep)); }
+      await sleep(150);
+    }
+    if (!Object.keys(keep).length) lsDel("code50.backup");
+    plan = null; storedAt = null; drawPlan(); drawParts();
+    say(good === slots.length ? "Fatto: " + (slots.length === 1 ? "il preset " + two(slots[0]) + " è tornato com'era" : "i preset " + slots.map(two).join(", ") + " sono tornati com'erano") + ", riletti dall'ampli."
+      : "Rimessi a posto " + good + " preset su " + slots.length + ". Per gli altri la copia resta su questo dispositivo: riprova.");
+  } catch (e) { d("Ripristino fallito: " + errText(e)); say("Ripristino interrotto: " + (e && e.message ? e.message : "collegamento perso") + ". Le copie restano su questo dispositivo."); }
+  finally { working = false; refresh(); }
+}
+
+/* ---- connection ---- */
 function useOutput(out){
-  link = {kind: "usb", name: out.name || "MIDI", send: async b => out.send(b)};
+  link = {kind: "usb", name: out.name || "MIDI", out, send: async b => out.send(b), sx: null};
   setStatus("Collegato via USB: " + link.name, "ok"); refresh();
 }
 async function connectUsb(){
@@ -230,7 +563,7 @@ async function connectUsb(){
   sel.value = pick; sel.hidden = outs.length < 2;
   sel.onchange = () => useOutput(outs[+sel.value]);
   useOutput(outs[pick]); log("");
-  if (tone && sentFor !== tone) send();
+  if (pack && sentFor !== part()) send();
 }
 async function connectBle(all){
   if (!navigator.bluetooth) { setStatus("Questo browser non supporta il Bluetooth", "err"); log("Apri la pagina con Chrome su Android o su PC."); return; }
@@ -258,13 +591,18 @@ async function connectBle(all){
     step = "caratteristica";
     const wr = await svc.getCharacteristic(WR);
     d("Scrittura: write=" + wr.properties.write + " senzaRisposta=" + wr.properties.writeWithoutResponse);
-    let wn = null, nt = null;
+    let wn = null, nt = null, listening = false, piece = 20;
     try { wn = await svc.getCharacteristic(WN); d("Canale senza risposta presente"); } catch (e) { d("Canale senza risposta assente · " + errText(e)); }
     try {
       nt = await svc.getCharacteristic(NT);
       let seen = 0;
-      nt.addEventListener("characteristicvaluechanged", ev => { if (seen++ < 6) d("Dall'ampli: " + hex(ev.target.value)); });
-      await nt.startNotifications(); d("Notifiche attive");
+      nt.addEventListener("characteristicvaluechanged", ev => {
+        const v = ev.target.value, bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+        if (seen++ < 6) d("Dall'ampli: " + hex(bytes));
+        if (bytes.length > piece) piece = bytes.length;
+        feed(bytes);
+      });
+      await nt.startNotifications(); listening = true; d("Notifiche attive");
     } catch (e) { d("Notifiche non attivate · " + errText(e)); }
     const write = async b => {
       try { if (wr.writeValueWithResponse) await wr.writeValueWithResponse(b); else await wr.writeValue(b); }
@@ -274,19 +612,21 @@ async function connectBle(all){
         if (wn.writeValueWithoutResponse) await wn.writeValueWithoutResponse(b); else await wn.writeValue(b);
       }
     };
+    /* a long message goes out in pieces as large as the largest piece the amp itself has sent */
+    const writeLong = async b => { for (let i = 0; i < b.length; i += piece) await write(b.slice(i, i + piece)); };
     step = "prima scrittura";
     try { await write(new Uint8Array(HELLO)); d("Saluto inviato"); } catch (e) { d("Saluto rifiutato · " + errText(e)); }
     dev.addEventListener("gattserverdisconnected", () => { d("Scollegato dall'ampli"); if (link && link.dev === dev) { link = null; setStatus("Bluetooth scollegato", "err"); refresh(); } });
-    link = {kind: "ble", dev, name: dev.name || "Code", send: write};
+    link = {kind: "ble", dev, name: dev.name || "Code", send: write, sx: listening ? {send: writeLong} : null};
     setStatus("Collegato in Bluetooth: " + link.name, "ok"); log(""); refresh();
     await sleep(300);
-    if (tone && sentFor !== tone) send();
+    if (pack && sentFor !== part()) send();
   } catch (e) {
     d("Fermo a: " + step + " · " + errText(e));
     $("diagBox").open = true;
     if (/globally disabled|not supported/i.test((e && e.message) || "")) { offerChrome(true); setStatus("Bluetooth disattivato in questo browser", "err"); log(isAndroid ? "Questo browser non lascia usare il Bluetooth alle pagine web. Tocca \"Apri questa pagina in Chrome\", oppure usa il cavo USB." : "Questo browser non lascia usare il Bluetooth alle pagine web: apri la pagina con Google Chrome, oppure usa il cavo USB."); }
     else if (e && e.name === "NotFoundError" && step === "ricerca") { setStatus("Nessun ampli scelto", "err"); log("Se l'ampli non compare in elenco: chiudi Gateway, scollega l'ampli dall'audio nel Bluetooth di Android e riprova, oppure usa \"mostra tutti i dispositivi\"."); }
-    else { setStatus("Bluetooth non riuscito (" + step + ")", "err"); log("Il collegamento si è fermato alla fase \"" + step + "\". Apri Diagnosi Bluetooth, copia il testo e mandalo a Claude. Intanto puoi usare il cavo USB."); }
+    else { setStatus("Bluetooth non riuscito (" + step + ")", "err"); log("Il collegamento si è fermato alla fase \"" + step + "\". Apri Diagnosi, copia il testo e mandalo a Claude. Intanto puoi usare il cavo USB."); }
     refresh();
   }
 }
@@ -295,13 +635,18 @@ $("usb").addEventListener("click", connectUsb);
 $("ble").addEventListener("click", () => connectBle(false));
 $("bleAll").addEventListener("click", () => connectBle(true));
 $("send").addEventListener("click", send);
+$("readSlots").addEventListener("click", readSlots);
+$("doStore").addEventListener("click", doStore);
+$("restore").addEventListener("click", restore);
+$("slot0").addEventListener("change", () => { const v = slot0(); $("slot0").value = String(v); lsSet("code50.slot0", String(v)); plan = null; drawPlan(); say(""); refresh(); });
 $("copyDiag").addEventListener("click", async () => { const b = $("copyDiag"); try { await navigator.clipboard.writeText(diag.join("\n")); b.textContent = "Copiata"; } catch (e) { b.textContent = "Copia non riuscita: seleziona il testo a mano"; } setTimeout(() => { b.textContent = "Copia diagnosi"; }, 1800); });
 $("load").addEventListener("click", () => { if (showTone($("paste").value, true)) { $("paste").value = ""; $("pasteBox").open = false; } });
 $("alt").checked = lsGet("code50.alt") === "1";
 $("alt").addEventListener("change", () => lsSet("code50.alt", $("alt").checked ? "1" : "0"));
 window.addEventListener("hashchange", () => { if (location.hash.length > 3) showTone(location.hash, true); });
 
-const fromUrl = location.hash.length > 3 ? location.hash : (/[?&]t=/.test(location.search) ? location.search : "");
+drawStore();
+const fromUrl = location.hash.length > 3 ? location.hash : (/[?&][pt]=/.test(location.search) ? location.search : "");
 if (fromUrl) showTone(fromUrl, true);
 else { const last = lsGet("code50.tone"); if (last) showTone(last, false); }
 refresh();
